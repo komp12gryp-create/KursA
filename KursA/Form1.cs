@@ -27,12 +27,14 @@ namespace KursA
         {
             selectedTypeA = comboBoxMatrixType1.SelectedItem?.ToString() ?? "";
             AdjustDimensionControls(selectedTypeA, numericRows1, numericCols1, labelRows1, labelCols1);
+            RegenerateMatrix(dataGridViewA, selectedTypeA, numericRows1, numericCols1);
         }
 
         private void comboBoxMatrixType2_SelectedIndexChanged(object sender, EventArgs e)
         {
             selectedTypeB = comboBoxMatrixType2.SelectedItem?.ToString() ?? "";
             AdjustDimensionControls(selectedTypeB, numericRows2, numericCols2, labelRows2, labelCols2);
+            RegenerateMatrix(dataGridViewB, selectedTypeB, numericRows2, numericCols2);
         }
 
         private void AdjustDimensionControls(string type, NumericUpDown numRows, NumericUpDown numCols,
@@ -72,17 +74,7 @@ namespace KursA
         {
             try
             {
-                int rows = (int)numericRows1.Value;
-                int cols = (int)numericCols1.Value;
-                if (selectedTypeA == "Квадратна" || selectedTypeA == "Одинична" || selectedTypeA == "Діагональна")
-                    cols = rows;
-                if (selectedTypeA == "Рядок-вектор")
-                    rows = 1;
-                if (selectedTypeA == "Стовпець-вектор")
-                    cols = 1;
-
-                BaseMatrix matrix = CreateMatrix(selectedTypeA, rows, cols);
-                SetupDataGridView(dataGridViewA, matrix);
+                RegenerateMatrix(dataGridViewA, selectedTypeA, numericRows1, numericCols1);
             }
             catch (Exception ex)
             {
@@ -94,22 +86,28 @@ namespace KursA
         {
             try
             {
-                int rows = (int)numericRows2.Value;
-                int cols = (int)numericCols2.Value;
-                if (selectedTypeB == "Квадратна" || selectedTypeB == "Одинична" || selectedTypeB == "Діагональна")
-                    cols = rows;
-                if (selectedTypeB == "Рядок-вектор")
-                    rows = 1;
-                if (selectedTypeB == "Стовпець-вектор")
-                    cols = 1;
-
-                BaseMatrix matrix = CreateMatrix(selectedTypeB, rows, cols);
-                SetupDataGridView(dataGridViewB, matrix);
+                RegenerateMatrix(dataGridViewB, selectedTypeB, numericRows2, numericCols2);
             }
             catch (Exception ex)
             {
                 MessageBox.Show(ex.Message, "Помилка", MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
+        }
+
+        private void RegenerateMatrix(DataGridView dgv, string type, NumericUpDown numRows, NumericUpDown numCols)
+        {
+            int rows = (int)numRows.Value;
+            int cols = (int)numCols.Value;
+
+            if (type == "Квадратна" || type == "Одинична" || type == "Діагональна")
+                cols = rows;
+            if (type == "Рядок-вектор")
+                rows = 1;
+            if (type == "Стовпець-вектор")
+                cols = 1;
+
+            BaseMatrix matrix = CreateMatrix(type, rows, cols);
+            SetupDataGridView(dgv, matrix);
         }
 
         private BaseMatrix CreateMatrix(string type, int rows, int cols)
@@ -382,7 +380,7 @@ namespace KursA
                     data[i, j] = 0;
         }
 
-        public double this[int row, int col]
+        public virtual double this[int row, int col]
         {
             get { return data[row, col]; }
             set { data[row, col] = value; }
@@ -504,7 +502,21 @@ namespace KursA
         public IdentityMatrix(int size) : base(size)
         {
             for (int i = 0; i < size; i++)
-                this[i, i] = 1;
+                base[i, i] = 1;
+        }
+
+        public override double this[int row, int col]
+        {
+            get { return row == col ? 1 : 0; }
+            set
+            {
+                if (row == col && value != 1)
+                    throw new InvalidOperationException(
+                        $"Одинична матриця: елемент [{row + 1}, {col + 1}] має бути 1.");
+                if (row != col && value != 0)
+                    throw new InvalidOperationException(
+                        $"Одинична матриця: елемент [{row + 1}, {col + 1}] має бути 0.");
+            }
         }
     }
 
@@ -514,7 +526,7 @@ namespace KursA
         {
         }
 
-        public new double this[int row, int col]
+        public override double this[int row, int col]
         {
             get
             {
@@ -525,6 +537,9 @@ namespace KursA
             {
                 if (row == col)
                     base[row, col] = value;
+                else if (value != 0)
+                    throw new InvalidOperationException(
+                        $"Діагональна матриця: елемент [{row + 1}, {col + 1}] може бути лише 0.");
             }
         }
     }
